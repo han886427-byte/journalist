@@ -256,7 +256,10 @@
 
     .option-text {
       min-width: 0;
+      width: 100%;
+      justify-self: stretch;
       overflow-wrap: anywhere;
+      text-align: left;
       font-size: 16px;
       font-weight: 700;
       line-height: 1.55;
@@ -376,6 +379,33 @@
       background: rgba(255, 255, 255, 0.08);
       color: var(--lavender-soft);
       font-weight: 800;
+    }
+
+    .job-title {
+      display: block;
+      margin-bottom: 12px;
+      color: var(--pink);
+      font-size: 18px;
+      font-weight: 900;
+    }
+
+    .job-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .job-tag {
+      display: inline-flex;
+      align-items: center;
+      min-height: 34px;
+      padding: 6px 11px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--white);
+      font-size: 14px;
+      line-height: 1.25;
     }
 
     .result-extra {
@@ -846,19 +876,19 @@
 
     const answerMap = [
       ["真相猎手", "现场雷达", "故事捕手", "内容策展人"],
-      ["真相猎手", "现场雷达", "故事捕手", "数据侦探"],
+      ["真相猎手", "画面捕手", "故事捕手", "数据侦探"],
       ["真相猎手", "现场雷达", "故事捕手", "内容策展人"],
-      ["真相猎手", "现场雷达", "数据侦探", "画面捕手"],
-      ["真相猎手", "现场雷达", "故事捕手", "画面捕手"],
+      ["数据侦探", "现场雷达", "数据侦探", "画面捕手"],
+      ["数据侦探", "画面捕手", "故事捕手", "画面捕手"],
       ["真相猎手", "现场雷达", "数据侦探", "内容策展人"],
-      ["真相猎手", "现场雷达", "故事捕手", "画面捕手"],
-      ["真相猎手", "现场雷达", "数据侦探", "内容策展人"],
+      ["数据侦探", "现场雷达", "故事捕手", "画面捕手"],
+      ["真相猎手", "画面捕手", "数据侦探", "内容策展人"],
       ["真相猎手", "现场雷达", "故事捕手", "数据侦探"],
-      ["真相猎手", "现场雷达", "故事捕手", "画面捕手"],
-      ["真相猎手", "现场雷达", "故事捕手", "内容策展人"],
+      ["真相猎手", "画面捕手", "画面捕手", "画面捕手"],
+      ["内容策展人", "现场雷达", "内容策展人", "内容策展人"],
       ["真相猎手", "现场雷达", "故事捕手", "数据侦探"],
-      ["真相猎手", "现场雷达", "故事捕手", "数据侦探"],
-      ["真相猎手", "现场雷达", "故事捕手", "内容策展人"]
+      ["真相猎手", "画面捕手", "故事捕手", "内容策展人"],
+      ["内容策展人", "现场雷达", "故事捕手", "内容策展人"]
     ];
 
     const resultData = {
@@ -1005,19 +1035,32 @@
 
     function calculateScore() {
       const scores = Object.fromEntries(Object.keys(resultData).map((key) => [key, 0]));
+      const exposure = Object.fromEntries(Object.keys(resultData).map((key) => [key, 0]));
 
+      answerMap.flat().forEach((type) => {
+        exposure[type] += 1;
+      });
       userAnswers.forEach((answerIndex, questionIndex) => {
         const type = answerMap[questionIndex][answerIndex];
         scores[type] += 1;
       });
 
+      const maxScore = Math.max(...Object.values(scores));
+      const topTypes = Object.keys(scores).filter((type) => scores[type] === maxScore);
+      const answerHash = userAnswers.reduce((sum, answerIndex, questionIndex) => {
+        return sum + (answerIndex + 1) * (questionIndex + 3);
+      }, 0);
+      const resultType = topTypes[answerHash % topTypes.length];
       const ranking = Object.entries(scores).sort((a, b) => {
         if (b[1] !== a[1]) return b[1] - a[1];
+        if (a[0] === resultType) return -1;
+        if (b[0] === resultType) return 1;
+        if (exposure[a[0]] !== exposure[b[0]]) return exposure[a[0]] - exposure[b[0]];
         return Object.keys(resultData).indexOf(a[0]) - Object.keys(resultData).indexOf(b[0]);
       });
 
       return {
-        type: ranking[0][0],
+        type: resultType,
         scores,
         ranking
       };
@@ -1073,7 +1116,12 @@
       document.getElementById("result-name").textContent = result.type;
       document.getElementById("result-keywords").textContent = data.keywords;
       document.getElementById("result-desc").textContent = data.desc;
-      document.getElementById("result-job").textContent = data.job;
+      const jobContent = data.job.replace(/^适合方向：/, "").replace(/。$/, "");
+      const jobTags = jobContent.split("、").map((item) => item.trim()).filter(Boolean);
+      document.getElementById("result-job").innerHTML = `
+        <strong class="job-title">适合方向：</strong>
+        <span class="job-tags">${jobTags.map((item) => `<span class="job-tag">${item}</span>`).join("")}</span>
+      `;
       resultFigure.innerHTML = reporterFigure(result.type);
       resultExtra.innerHTML = data.extra.map((item) => {
         const dividerIndex = item.indexOf("：");
